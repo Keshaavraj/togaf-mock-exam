@@ -1,0 +1,27 @@
+# Render.com configuration for free tier deployment
+services:
+  - type: web
+    name: togaf-backend
+    env: node
+    region: oregon
+    plan: free
+    buildCommand: cd backend && npm install && npx prisma generate && npm run build
+    startCommand: cd backend && npx prisma migrate deploy && npm run db:seed && npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: JWT_EXPIRES_IN
+        value: 15m
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: ADMIN_EMAIL
+        value: admin@togafmock.com
+      # Add these in Render dashboard (sensitive values):
+      # - DATABASE_URL (from Supabase)  
+      # - JWT_SECRET (generate 32+ chars)
+      # - JWT_REFRESH_SECRET (generate 32+ chars)
+      # - ADMIN_PASSWORD (your secure password)
+      # - FRONTEND_URL (from Vercel after deployment)

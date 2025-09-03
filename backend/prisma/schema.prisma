@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ExamStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  firstName String
+  lastName  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  examAttempts ExamAttempt[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Category {
+  id          String @id @default(cuid())
+  name        String @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions Question[]
+
+  @@map("categories")
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  text        String
+  type        QuestionType @default(MULTIPLE_CHOICE)
+  difficulty  Difficulty   @default(MEDIUM)
+  explanation String?
+  categoryId  String
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  options  QuestionOption[]
+  examQuestions ExamQuestion[]
+
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         String  @id @default(cuid())
+  text       String
+  isCorrect  Boolean @default(false)
+  questionId String
+  createdAt  DateTime @default(now())
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  userAnswers UserAnswer[]
+
+  @@map("question_options")
+}
+
+model ExamAttempt {
+  id          String     @id @default(cuid())
+  userId      String
+  status      ExamStatus @default(IN_PROGRESS)
+  score       Float?
+  totalQuestions Int
+  correctAnswers Int       @default(0)
+  startedAt   DateTime   @default(now())
+  completedAt DateTime?
+  timeSpent   Int?       // in seconds
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examQuestions ExamQuestion[]
+  userAnswers UserAnswer[]
+
+  @@map("exam_attempts")
+}
+
+model ExamQuestion {
+  id            String @id @default(cuid())
+  examAttemptId String
+  questionId    String
+  position      Int    // Question order in the exam
+
+  examAttempt ExamAttempt @relation(fields: [examAttemptId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([examAttemptId, position])
+  @@map("exam_questions")
+}
+
+model UserAnswer {
+  id               String   @id @default(cuid())
+  examAttemptId    String
+  questionId       String
+  selectedOptionId String?
+  answeredAt       DateTime @default(now())
+
+  examAttempt    ExamAttempt     @relation(fields: [examAttemptId], references: [id], onDelete: Cascade)
+  selectedOption QuestionOption? @relation(fields: [selectedOptionId], references: [id], onDelete: SetNull)
+
+  @@unique([examAttemptId, questionId])
+  @@map("user_answers")
+}
